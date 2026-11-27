@@ -1,0 +1,20 @@
+package PACKAGE
+
+import "testing"
+
+func TestSolve(t *testing.T) {
+	tests := []struct {
+		name string
+		nums []int
+		want int
+	}{
+		{name: "empty", nums: nil, want: 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Solve(tt.nums); got != tt.want {
+				t.Fatalf("Solve(%v) = %d, want %d", tt.nums, got, tt.want)
+			}
+		})
+	}
+}

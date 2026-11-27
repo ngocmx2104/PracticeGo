@@ -1,0 +1,23 @@
+{
+  "go.useLanguageServer": true,
+  "go.lintTool": "staticcheck",
+  "go.lintOnSave": "package",
+  "go.testFlags": ["-count=1", "-v"],
+  "go.testTimeout": "30s",
+  "go.coverOnSingleTest": true,
+  "editor.formatOnSave": true,
+  "[go]": {
+    "editor.defaultFormatter": "golang.go",
+    "editor.codeActionsOnSave": {
+      "source.organizeImports": "explicit"
+    }
+  },
+  "gopls": {
+    "ui.semanticTokens": true,
+    "analyses": {
+      "unusedparams": true,
+      "unusedwrite": true,
+      "SA4006": true
+    }
+  }
+}

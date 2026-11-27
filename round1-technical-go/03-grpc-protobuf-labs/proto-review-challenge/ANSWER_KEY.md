@@ -1,0 +1,14 @@
+# Đáp án 10 Lỗi Thiết Kế trong `broken_order_v1.proto`
+
+> **Quy tắc luyện:** Hãy tự liệt kê ra giấy trước khi đọc phần dưới đây!
+
+1. **Package thiếu namespace & version (`package order;`):** Phải đặt dạng `andpad.order.v1` và khai báo `option go_package = ".../order/v1;orderv1";` để hỗ trợ chạy song song `v1` và `v2` khi nâng cấp lớn.
+2. **Enum thiếu giá trị `0 = *_UNSPECIFIED` và thiếu tiền tố tên enum:** Trong C++/Proto scope, các giá trị enum cùng package dùng chung namespace; hơn nữa trong Proto3 mọi trường chưa gán đều mặc định bằng `0`. Nếu `PENDING = 0`, server không thể biết client cố tình truyền `PENDING` hay quên truyền `status`! Chuẩn đúng: `ORDER_STATUS_UNSPECIFIED = 0; ORDER_STATUS_PENDING = 1;`.
+3. **Tái sử dụng Tag Number `2` của field đã xóa (`customer_phone = 2`):** Cực kỳ nguy hiểm (được nhấn mạnh trên **ANDPAD Tech Blog**)! Client cũ gửi `customer_fax` ở tag `2` sẽ bị server mới đọc nhầm thành `customer_phone` gây hỏng dữ liệu âm thầm. Phải dùng `reserved 2; reserved "customer_fax";` và cấp tag mới cho `customer_phone`.
+4. **Dùng Tag Number `19050` nằm trong dải cấm `[19000..19999]`:** Dải này được Protobuf runtime bảo lưu nội bộ (`protoc` và `buf` sẽ báo lỗi biên dịch ngay).
+5. **Dùng `float` cho tiền tệ (`total_amount_jpy`):** Sai số dấu phẩy động IEEE-754 khi cộng trừ tài chính/đối soát P&L! Với JPY/VND (không có xu lẻ) dùng `int64` đơn vị nhỏ nhất, hoặc dùng `google.type.Money` (`units` + `nanos`) / chuỗi decimal chuẩn.
+6. **Dùng `int64` thô cho thời gian (`created_unix_sec`):** Mất độ chính xác sub-second và dễ nhầm lẫn giây vs mili-giây giữa các team. Chuẩn công nghiệp là `google.protobuf.Timestamp created_at`.
+7. **Lộ `int32 id` tự tăng của MySQL ra API:** Dễ bị tấn công liệt kê tuần tự (IDOR / scraping) và vỡ khi sharding DB hoặc vượt 2.1 tỷ bản ghi. Nên dùng `string order_id` (UUIDv7 / ULID).
+8. **Phân trang bằng `offset/limit` và cho phép trả không giới hạn:** Trên bảng MySQL hàng triệu dòng, `OFFSET 500000` khiến InnoDB phải quét và vứt bỏ 500,000 bản ghi. Chuẩn AIP-158 của Google là `int32 page_size` (server luôn ép trần `max_page_size`, VD 100) + `string page_token` (Cursor/Keyset pagination).
+9. **`UpdateOrderRequest` không có `google.protobuf.FieldMask`:** Ghi đè cả struct `Order` khiến client cũ (chưa biết về các field mới thêm sau này) gửi giá trị rỗng làm xóa mất dữ liệu của các field mới trên DB!
+10. **Dùng chung entity `Order` trực tiếp làm RPC Request/Response (`rpc Create(Order) returns (Order)`):** Vi phạm chuẩn thiết kế gRPC: nếu sau này `Create` cần thêm `idempotency_key` hoặc metadata riêng, bạn không thể nhét vào `Order` mà không làm bẩn domain message. Luôn tạo `CreateOrderRequest` và `CreateOrderResponse` riêng cho từng RPC, và chỉ dùng Unary `ListOrdersResponse` cho danh sách phân trang ngắn thay vì lạm dụng `stream`.

@@ -1,0 +1,81 @@
+syntax = "proto3";
+
+package andpad.inspection.v1;
+
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "practicego/round2-deep-dive-project/gen/andpad/inspection/v1;inspectionv1";
+
+enum SessionState {
+  SESSION_STATE_UNSPECIFIED = 0;
+  SESSION_STATE_SCHEDULED = 1;
+  SESSION_STATE_LIVE = 2;
+  SESSION_STATE_COMPLETED = 3;
+  SESSION_STATE_CANCELLED = 4;
+}
+
+service InspectionSessionService {
+  rpc CreateSession(CreateSessionRequest) returns (CreateSessionResponse);
+  // Phục vụ DataLoader tầng GraphQL BFF, chống N+1 gRPC calls
+  rpc BatchGetSessions(BatchGetSessionsRequest) returns (BatchGetSessionsResponse);
+  rpc ListProjectSessions(ListProjectSessionsRequest) returns (ListProjectSessionsResponse);
+  rpc TransitionSessionState(TransitionSessionStateRequest) returns (TransitionSessionStateResponse);
+}
+
+message Session {
+  reserved 8;
+  reserved "legacy_vendor_room_url";
+
+  string id = 1;
+  string organizer_id = 2;
+  string project_id = 3;
+  string title = 4;
+  SessionState state = 5;
+  int64 version = 6;
+  google.protobuf.Timestamp scheduled_at = 7;
+  google.protobuf.Timestamp updated_at = 9;
+}
+
+message CreateSessionRequest {
+  string project_id = 1;
+  string title = 2;
+  google.protobuf.Timestamp scheduled_at = 3;
+  string idempotency_key = 4;
+}
+
+message CreateSessionResponse {
+  Session session = 1;
+}
+
+message BatchGetSessionsRequest {
+  repeated string session_ids = 1;
+  google.protobuf.FieldMask read_mask = 2;
+}
+
+message BatchGetSessionsResponse {
+  map<string, Session> sessions = 1;
+}
+
+message ListProjectSessionsRequest {
+  string project_id = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+  optional SessionState state_filter = 4;
+}
+
+message ListProjectSessionsResponse {
+  repeated Session sessions = 1;
+  string next_page_token = 2;
+}
+
+message TransitionSessionStateRequest {
+  string session_id = 1;
+  SessionState target_state = 2;
+  int64 expected_version = 3;
+  string idempotency_key = 4;
+}
+
+message TransitionSessionStateResponse {
+  Session session = 1;
+}
